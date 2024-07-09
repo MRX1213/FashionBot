@@ -1,7 +1,7 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 
-class KeyBoardsF:
+class KeyBoardsF:  # Main class of buttons and keyboards
     def __init__(self):
         self.chose_m_button = InlineKeyboardButton(
             text='M',
@@ -11,7 +11,7 @@ class KeyBoardsF:
             text='F',
             callback_data='Female'
         )
-        self.start_menu = InlineKeyboardMarkup(inline_keyboard=[[self.chose_f_button],
+        self.start_menu = InlineKeyboardMarkup(inline_keyboard=[[self.chose_f_button],  # Menu for Gender choice
                                                                 [self.chose_m_button]
                                                                 ])
         self.change = InlineKeyboardButton(
@@ -31,13 +31,14 @@ class KeyBoardsF:
             callback_data='chose_another'
         )
         self.startKbd = InlineKeyboardMarkup(inline_keyboard=[[self.start]])
-        self.change_btn = InlineKeyboardMarkup(inline_keyboard=[[self.change],
-                                                                [self.chose_another],
+        
+        self.change_btn = InlineKeyboardMarkup(inline_keyboard=[[self.change],  # Menu that appears after user received their picture
+                                                                [self.chose_another],  
                                                                 [self.finish]])
 
-        self.item1 = InlineKeyboardButton(   #Each of the following items is made to choose a try-on closing, add as many items as you need
-            text='1',
-            callback_data='item1'
+        self.item1 = InlineKeyboardButton(   # Each of the following items is made to choose a try-on closing, as many as needed can be added. 
+            text='1',                        # Those buttons will be reworked in future versions of the bot, percisely when I will be creating the final
+            callback_data='item1'            # catalog structure. 
         )
         self.item2 = InlineKeyboardButton(
             text='2',
@@ -132,24 +133,24 @@ class KeyBoardsF:
             callback_data='item24'
         )
 
-        self.next = InlineKeyboardButton(
+        self.next = InlineKeyboardButton( # Button for the next page of the catalog
             text='Next page',
             callback_data='next'
         )
 
-        self.previous = InlineKeyboardButton(
+        self.previous = InlineKeyboardButton( # Button for the previous page of the catalog 
             text='Previous page',
             callback_data='prev'
         )
 
-        self.catalog1 = InlineKeyboardMarkup(inline_keyboard=[[self.item1, self.item2],  #add as many buttons to this catalog as needed
-                                                              [self.item3, self.item4],
-                                                              [self.item5, self.item6],
+        self.catalog1 = InlineKeyboardMarkup(inline_keyboard=[[self.item1, self.item2],  # First page of the current catalog.
+                                                              [self.item3, self.item4],  # Catalog and its buttons will be reworked as soon as we come up 
+                                                              [self.item5, self.item6],  # with an example of real catalog.
                                                               [self.item7, self.item8],
                                                               [self.item9, self.item10],
                                                               [self.next]])
 
-        self.catalog2 = InlineKeyboardMarkup(inline_keyboard=[[self.item11, self.item12],  # add as many buttons to this catalog as needed,
+        self.catalog2 = InlineKeyboardMarkup(inline_keyboard=[[self.item11, self.item12],  # Second page of the current catalog.
                                                               [self.item13, self.item14],
                                                               [self.item15, self.item16],
                                                               [self.item17, self.item18],

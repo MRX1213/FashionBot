@@ -198,15 +198,15 @@ async def start_cb(message: Message): # Function that reacts to Start button
 
 
 @dp.message_handler(commands=['catalog'])
-async def send_photos(message: types.Message):
+async def send_photos(message: types.Message): # Function that summons catalog. Will be reworked in future updates
     count = 1
     global if_same
     if_same = False
     if file_dict:
         media = []
         await message.reply("Loading Catalog...")
-        for file_pic in file_dict:
-            if count <= 10:
+        for file_pic in file_dict:  # Sorting current catalog dictionary to send only 10 images (Maximum telegram media sender can handle at a time).
+            if count <= 10:         # Similar structure present in some other function through the code. Will be reworked and transfered to a separate function in future updates.
                 file_name = file_dict[count]
                 file_path = os.path.join(picture_folder, file_name)
                 count += 1
@@ -222,7 +222,7 @@ async def send_photos(message: types.Message):
 
 
 @dp.callback_query_handler(text='chose_another')
-async def chose_another_outfit(message: types.Message):
+async def chose_another_outfit(message: types.Message): # Function that handles user's choice to change an item he wants to try on
     count = 1
     global if_same
     if_same = True
@@ -249,7 +249,7 @@ async def chose_another_outfit(message: types.Message):
 
 
 @dp.callback_query_handler(text='change')
-async def change(message: Message):
+async def change(message: Message): # Function that handles user's choice to change his current photo
     global if_same
     if_same = False
     await bot.send_message(
@@ -259,7 +259,7 @@ async def change(message: Message):
 
 
 @dp.callback_query_handler(text='Male')
-async def male(message: Message):
+async def male(message: Message): # Handler for Male gender. Will be reworked in future updates
     count = 1
     global if_same
     if_same = False
@@ -288,7 +288,7 @@ async def male(message: Message):
 
 
 @dp.callback_query_handler(text='Female')
-async def female(message: Message):
+async def female(message: Message): # Handler for Female gender. Will be reworked in future updates
     count = 1
     global if_same
     if_same = False
@@ -317,7 +317,7 @@ async def female(message: Message):
 
 
 @dp.callback_query_handler(text='next')
-async def next_page(message: Message):
+async def next_page(message: Message): # Function to change the page to the next one. Will be ABSOLUTELY changed in future updates
     count = 1
     if file_dict:
         media = []
@@ -344,7 +344,7 @@ async def next_page(message: Message):
 
 
 @dp.callback_query_handler(text='prev')
-async def previous_page(message: Message):
+async def previous_page(message: Message): # Function to change the page to the previous one. Will be ABSOLUTELY changed in future updates
     count = 1
     if file_dict:
         media = []
@@ -369,7 +369,7 @@ async def previous_page(message: Message):
 
 
 @dp.callback_query_handler(text='finish')
-async def finish(message: Message):
+async def finish(message: Message): # Function to stop working with the Bot. May be revoked in future updates
     await bot.send_message(
         chat_id=message.from_user.id,
         text='Thank you for using FashionBot, hope to see you again!'
@@ -383,16 +383,16 @@ async def finish(message: Message):
 
 
 @dp.callback_query_handler(lambda query: query.data.startswith('item'))
-async def handle_item_selection(query: CallbackQuery):
+async def handle_item_selection(query: CallbackQuery): # Function that handles and processes item selection. 
     global closing_item
-    button_text = query.data.replace('index', '')
-    closing_item = f'{button_text}'
+    button_text = query.data.replace('index', '') # Data from button received and saved for future use
+    closing_item = f'{button_text}' 
 
     global buttons
-    match = re.search(r'\d+', closing_item)
+    match = re.search(r'\d+', closing_item) # Regular expressions used to sort 
     number = int(match.group())
 
-    if number in range(1, 10):
+    if number in range(1, 10): # List of buttons on the first catalog page for debugging purpose
         for i in range(1, 11):
             buttons.append(f'item{i}')
             print(buttons[-1])
@@ -405,14 +405,14 @@ async def handle_item_selection(query: CallbackQuery):
     await query.answer()
 
     media = []
-    filepath_woman = 'examples/example_woman.jpg'
+    filepath_woman = 'examples/example_woman.jpg' # Sending examples of how a photo should look like
     filepath_man = 'examples/example_man.jpg'
     media.append(types.InputMediaPhoto(media=open(filepath_man, 'rb')))
     media.append(types.InputMediaPhoto(media=open(filepath_woman, 'rb')))
     print(closing_item)
 
     global if_same
-    if not if_same:
+    if not if_same: # If its a first time user uses the bot, he is asked to send the picture similar to examples sent below
         await query.message.reply(
             '''
             Please send a full-body picture of you preferably on a plain background. Here are some good examples for you:
@@ -422,16 +422,16 @@ async def handle_item_selection(query: CallbackQuery):
             chat_id=query.from_user.id,
             media=media
         )
-    else:
+    else: # If user have used bot before:
         if closing_item in res_dict:
-            with open(res_dict[closing_item], 'rb') as file_r:
+            with open(res_dict[closing_item], 'rb') as file_r: # Check if output that we need is already in picture matrix
                 await bot.send_photo(query.from_user.id, file_r)
 
             await query.message.reply(
                 text='What would you like to do next?',
                 reply_markup=kbd.change_btn
             )
-        else:
+        else: # if not, inform user that his request is being processed
             await query.message.reply(
                 text='''
                 Hang on. The AI is working on generating your new outfit. This can take up to 40 seconds. Thank you for your patience😊
@@ -441,28 +441,28 @@ async def handle_item_selection(query: CallbackQuery):
             background_path = os.path.abspath(f'../Bot/received_image_{query.from_user.id}.png')
             garm_img_path = os.path.abspath(f'../Bot/Pictures/{closing_item}.jpg')
 
-            asyncio.create_task(predict_with_processing(background_path, garm_img_path, closing_item))
+            asyncio.create_task(predict_with_processing(background_path, garm_img_path, closing_item)) # Creating a request to AI via predict function
 
             with open(res_dict[closing_item], 'rb') as file_r:
-                await bot.send_photo(query.from_user.id, file_r)
+                await bot.send_photo(query.from_user.id, file_r) # Send the result to user
 
-            await query.message.reply(
+            await query.message.reply(  # What-to-do-next menu
                 text='What would you like to do next?',
                 reply_markup=kbd.change_btn
             )
 
 
 @dp.message_handler(content_types=ContentType.PHOTO)
-async def handle_photo(message: types.Message):
+async def handle_photo(message: types.Message):  # Function that handles the photo received from user
     global res_dict
-    await bot.send_message(
+    await bot.send_message(  # Hang on message
         chat_id=message.from_user.id,
         text='''
         Hang on. The AI is working on generating your new outfit. This can take up to 40 seconds. Thank you for your patience😊
         '''
     )
 
-    if len(message.photo) > 0:
+    if len(message.photo) > 0:  #Checks if there is photo in sent message
         photo = message.photo[-1]
         file_info = await bot.get_file(photo.file_id)
         file_path = file_info.file_path
@@ -470,7 +470,7 @@ async def handle_photo(message: types.Message):
 
         await message.reply("Image received. Processing...")
 
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession() as session:  # Downloading photo from telegram
             async with session.get(file_url) as response:
                 if response.status == 200:
                     content = await response.read()
@@ -478,9 +478,9 @@ async def handle_photo(message: types.Message):
                     with open(file_name, 'wb') as file_rec:
                         file_rec.write(content)
 
-        background_path = os.path.abspath(f"received_image_{message.from_user.id}.png")
+        background_path = os.path.abspath(f"received_image_{message.from_user.id}.png")  # Photo path is being saved
 
-        if closing_item in res_dict:
+        if closing_item in res_dict:  # Check if needed item is in picture matrix
             with open(res_dict[closing_item], 'rb') as file_r:
                 await bot.send_photo(message.chat.id, file_r)
 
@@ -489,7 +489,7 @@ async def handle_photo(message: types.Message):
                 text='What would you like to do next?',
                 reply_markup=kbd.change_btn
             )
-        else:
+        else: # If not, we form the request
             garm_img_path = os.path.abspath(f'Pictures/{closing_item}.jpg')
             predict_with_processing(background_path, garm_img_path, closing_item)
             try:
@@ -503,7 +503,7 @@ async def handle_photo(message: types.Message):
             with open(file_result, 'rb') as file_r:
                 await bot.send_photo(message.chat.id, file_r)
 
-            asyncio.create_task(image_processing(background_path))
+            asyncio.create_task(image_processing(background_path)) # After our main request is done, we move on to background image processing
             print('Catalog loaded')
 
             await bot.send_message(

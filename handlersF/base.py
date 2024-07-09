@@ -1,3 +1,6 @@
+# This is the main fail of the bot's code. Everything here interacts with user and user's data in different ways. From sending menues 
+# and handling photos to sending API calls and processing results. 
+
 from coreF.config import BOT_TOKEN, ADMIN_ID
 from gradio_client import Client, file, handle_file  # DO NOT remove file from import list because it will cause errors in code
 from aiogram import types
@@ -16,7 +19,7 @@ import requests
 import time
 
 
-def download_image(url, save_path):
+def download_image(url, save_path):  # Download image function dounloads the result img from outfitchanger website as soon as the result is available there.
     try:
         url_pattern = r'<img\s+src="([^"]+)"'
         match = re.search(url_pattern, url)
@@ -39,37 +42,39 @@ def download_image(url, save_path):
 
 
 def list_files_in_directory(directory):
-    return [file for file in os.listdir(directory) if os.path.isfile(os.path.join(directory, file))]
+    return [file for file in os.listdir(directory) if os.path.isfile(os.path.join(directory, file))] 
+    # Support function for sorting current 
+    # catalog in the most confortable for working with it way.
 
 
-def numerical_sort_key(file_name):
+def numerical_sort_key(file_name): # Main function for sorting current catalog of clothing items.
     match = re.search(r'(\d+)', file_name)
     return int(match.group(1)) if match else float('inf')
 
 
-def read_image(file_path):
+def read_image(file_path):  # Unused function for now. May be removed later on if won't find any usage for it.
     with open(file_path, "rb") as image_file:
         return BytesIO(image_file.read())
 
 
-def encode_image_to_base64(image_data):
+def encode_image_to_base64(image_data):  # Unused function for now. May be removed later on if won't find any usage for it.
     buffered = BytesIO()
     image = Image.open(image_data)
     image.save(buffered, format="PNG")
     return base64.b64encode(buffered.getvalue()).decode("utf-8")
 
 
-def predict_with_processing(background_path, garm_img_path, item_name):
+def predict_with_processing(background_path, garm_img_path, item_name):  # Main function for sending API requests. 
     try:
-        client.predict(
+        client.predict(  # Uploads garment here
             api_name="/onUpload_1"
         )
 
-        client.predict(
+        client.predict(  # And uploads person picture here
             api_name="/onUpload"
         )
 
-        client.predict(
+        client.predict(  # Predict fucntion analyzes both uploaded pictures and creats the output
             cloth_image=handle_file(
                 garm_img_path),
             cloth_id={"label": "", "confidences": None},
@@ -81,22 +86,22 @@ def predict_with_processing(background_path, garm_img_path, item_name):
             caption="",
             api_name="/onClick"
         )
-        result_buffer = client.predict(
+        result_buffer = client.predict(  # Previous outputs are stored here (function made due to specifics of outfitchanger API scheme.
             api_name='/onLoad'
         )
 
-        result = client.predict(
+        result = client.predict(  # Possible current output
             api_name='/onLoad'
         )
 
-        while result[-1] == result_buffer[-1]:
+        while result[-1] == result_buffer[-1]:  # Check whether the current output is awailable for downloading or no
             time.sleep(2)
             result = client.predict(api_name='/onLoad')
 
         print(f"Prediction result for {item_name}: {result}")
         file_result = download_image(result[1], 'result_img')
         global res_dict
-        res_dict[f'{item_name}'] = f'{file_result}'
+        res_dict[f'{item_name}'] = f'{file_result}'  # Result is being saved in a matrix for future instant access
         return file_result
 
     except Exception as e:
@@ -107,7 +112,7 @@ def predict_with_processing(background_path, garm_img_path, item_name):
 client = Client("ChrisJohnson111/test")
 
 
-async def image_processing(background_path):
+async def image_processing(background_path):  # Function that creats a number of separeted threads to increas the output speed
     tasks = []
     for button in buttons:
         if button not in res_dict:
@@ -119,8 +124,8 @@ async def image_processing(background_path):
     await asyncio.gather(*tasks)
 
 
-class Suppress404Filter(logging.Filter):
-    def filter(self, record):
+class Suppress404Filter(logging.Filter):  # Debugging class, for developer's use only
+    def filter(self, record):  # Rewritten filter method to clean up the consol.
         return "/heartbeat" not in record.getMessage()
 
 
@@ -134,26 +139,27 @@ logging.basicConfig(level=logging.INFO)
 
 kbd = KeyBoardsF()
 
-gender = ''
+gender = ''  # Gender global parameter. Will be reworked in future updates.
 
-closing_item = ''
+closing_item = '' # Current clothing item that is being requested. Will be reworked in future updates
 
-if_same = False
+if_same = False # Supporting parameter that lets user change their photo in the bot
 
-res_dict = {}
+res_dict = {} # Clothing matrix. Pictures related to clothing items are saved here for instant access
 
-buttons = []
+buttons = [] # Supporting array for debugging and current catalog usage. Will be reworked in future updates
 
-picture_folder = '../Bot/Pictures'
+picture_folder = '../Bot/Pictures' # Main folder for catalog items
 
 file_list = list_files_in_directory(picture_folder)
 file_list.sort(key=numerical_sort_key)  # Sort the file list numerically
 
-file_dict = {index + 1: file_name for index, file_name in enumerate(file_list)}
+# Sorting method to associate buttons pressed by user with items in the catalog
+file_dict = {index + 1: file_name for index, file_name in enumerate(file_list)} 
 print(file_dict)
 
 
-async def on_startup(dp):
+async def on_startup(dp): # Message sent to admin on startup
     await bot.send_message(
         chat_id=ADMIN_ID,
         text='Bot is up!',
@@ -162,7 +168,7 @@ async def on_startup(dp):
 
 
 @dp.message_handler(commands=['start'])
-async def start(message: Message):
+async def start(message: Message): # Function that reacts to /start command
     await bot.send_message(
         chat_id=message.from_user.id,
         text="Hi there! My name is FashionBot. I’m here to help you chose your dream clothes!"
@@ -177,7 +183,7 @@ async def start(message: Message):
 
 
 @dp.callback_query_handler(text='start')
-async def start_cb(message: Message):
+async def start_cb(message: Message): # Function that reacts to Start button
     await bot.send_message(
         chat_id=message.from_user.id,
         text="Hi there! My name is *** bot. I’m here to help you chose your dream clothes!"

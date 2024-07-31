@@ -124,12 +124,12 @@ class KeyBoardsF:
             callback_data='start'
         )
         self.startKbd = InlineKeyboardMarkup(inline_keyboard=[[self.start]])
+
         self.next = InlineKeyboardButton(
             text='Next page',
             callback_data='next'
         )
-
-        self.previous = InlineKeyboardButton(
-            text='Previous page',
-            callback_data='prev'
+        self.back_to_cat = InlineKeyboardButton(
+            text='Back to Categories',
+            callback_data='back_to_cat'
         )

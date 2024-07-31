@@ -70,8 +70,10 @@ def numerical_sort_key(file_name):
     return int(match.group(1)) if match else float('inf')
 
 
-def predict_with_processing(background_path, garm_img_path, item_name, message, if_same_file, body_part="full_body"):
+def predict_with_processing(background_path, garm_img_path, item_name, message, if_same_file):
+    global res_dict
     try:
+        count = 0
         client.predict(
             api_name="/onUpload_1"
         )
@@ -80,14 +82,14 @@ def predict_with_processing(background_path, garm_img_path, item_name, message, 
             api_name="/onUpload"
         )
 
-        client.predict(
+        res_test = client.predict(
             cloth_image=handle_file(
                 garm_img_path),
             cloth_id={"label": "", "confidences": None},
             pose_image=handle_file(
                 background_path),
             pose_id={"label": "", "confidences": None},
-            category=body_part,
+            category=item_name.split('.')[0].split('-')[1],
             denoise_steps=20,
             caption="",
             api_name="/onClick"
@@ -101,19 +103,30 @@ def predict_with_processing(background_path, garm_img_path, item_name, message, 
         )
 
         while result[-1] == result_buffer[-1]:
-            time.sleep(2)
-            result = client.predict(api_name='/onLoad')
+            if count <= 5:
+                time.sleep(2)
+                result = client.predict(api_name='/onLoad')
+                count += 1
+                error_status = None
+            else:
+                error_status = 'Failed to retrieve the task, please try again.'
+                break
 
-        print(f"Prediction result for {item_name}: {result}")
-        if not if_same_file:
-            file_result = download_image(result[1], f'resultImages/result_img_{message.from_user.id}_{item_name}.png')
+        print(res_test)
+        if error_status:
+            print(f"Prediction result for {item_name}: {result}")
+
+            print(error_status)
+            res_dict[f'{message.from_user.id}'][f'{item_name}'] = 'examples/error.png'
         else:
-            clean_directory('resultImages', f'{message.from_user.id}')
-            file_result = download_image(result[1], f'resultImages/result_img_{message.from_user.id}_{item_name}.png')
-        global res_dict
-        res_dict[f'{message.from_user.id}'][f'{item_name}'] = f'{file_result}'
-        return file_result
-
+            print(f"Prediction result for {item_name}: {result}")
+            if not if_same_file:
+                file_result = download_image(result[1], f'resultImages/result_img_{message.from_user.id}_{item_name}')
+            else:
+                clean_directory('resultImages', f'{message.from_user.id}')
+                file_result = download_image(result[1], f'resultImages/result_img_{message.from_user.id}_{item_name}')
+            res_dict[f'{message.from_user.id}'][f'{item_name}'] = f'{file_result}'
+            return file_result
     except Exception as e:
         error_message = f"Gradio AppError: {e}"
         print(error_message)
@@ -132,8 +145,7 @@ async def image_processing(background_path, message):
                 garm_img_path,
                 button,
                 message,
-                if_same[f'{message.from_user.id}'],
-                body_part='full_body'
+                if_same[f'{message.from_user.id}']
             )
             tasks.append(task)
     await asyncio.gather(*tasks)
@@ -189,35 +201,37 @@ async def on_startup(dp):  # Function is ready
 async def start(message: Message):
     global closing_item, res_dict, if_same
     closing_item[f'{message.from_user.id}'] = ''
-    res_dict[f'{message.from_user.id}'] = {}
-    await bot.send_message(
+    res_dict[f'{message.from_user.id}'] = {'holder': True}
+    greeting = await bot.send_message(
         chat_id=message.from_user.id,
         text="Hi there! My name is FashionBot. I’m here to help you chose your dream clothes!"
     )
-    await bot.send_message(
-        chat_id=message.from_user.id,
-        text="To make the Try-On experience with us as good as possible, "
-             "we kindly ask you to answer a few questions to ensure each item fits you best. "
-             "Please provide information about your body metrics and gender below:"
-    )
+    # kind_ask = await bot.send_message(
+    #     chat_id=message.from_user.id,
+    #     text="To make the Try-On experience with us as good as possible, "
+    #          "we kindly ask you to answer a few questions to ensure each item fits you best. "
+    #          "Please provide information about your body metrics and gender below:"
+    # )
     await bot.send_message(
         chat_id=message.from_user.id,
         text="Please chose your gender:",
         reply_markup=kbd.start_menu
     )
     if_same[f'{message.from_user.id}'] = False
+    # dp.data['kind_ask'] = kind_ask.message_id
+    dp.data['greeting'] = greeting.message_id
 
 
 @dp.callback_query_handler(text='start')  # Function is ready
 async def start_cb(message: Message):
     global closing_item, res_dict, if_same
     closing_item[f'{message.from_user.id}'] = ''
-    res_dict[f'{message.from_user.id}'] = {}
-    await bot.send_message(
+    res_dict[f'{message.from_user.id}'] = {'holder': True}
+    greeting = await bot.send_message(
         chat_id=message.from_user.id,
         text="Hi there! My name is *** bot. I’m here to help you chose your dream clothes!"
     )
-    await bot.send_message(
+    kind_ask = await bot.send_message(
         chat_id=message.from_user.id,
         text="To make the Try-On experience with us as good as possible, "
              "we kindly ask you to answer a few questions to ensure each item fits you best. "
@@ -229,12 +243,15 @@ async def start_cb(message: Message):
         reply_markup=kbd.start_menu
     )
     if_same[f'{message.from_user.id}'] = False
+    dp.data['kind_ask'] = kind_ask.message_id
+    dp.data['greeting'] = greeting.message_id
 
 
 @dp.callback_query_handler(text='change')  # Function is ready
 async def change(message: Message):
-    global if_same
+    global if_same, res_dict
     if_same[f'{message.from_user.id}'] = False
+    res_dict[f'{message.from_user.id}'] = {}
     await bot.send_message(
         chat_id=message.from_user.id,
         text='Please send a photo you wish to be used as new basis for dressing:'
@@ -259,24 +276,46 @@ async def send_metrics(query: CallbackQuery):
 @dp.callback_query_handler(text='Male')  # Function is ready
 async def male(query: CallbackQuery):
     global gender
-    gender[f'{query.from_user.id}'] = 'male'
+    gender[f'{query.from_user.id}'] = 'Male'
+    await bot.delete_message(chat_id=query.from_user.id, message_id=dp.data['greeting'])
+    # await bot.edit_message_text(
+    #     chat_id=query.from_user.id,
+    #     text='Please chose your preferred size of clothings:',
+    #     message_id=query.message.message_id,
+    #     reply_markup=kbd.size_list
+    # )
+    try:
+        await bot.delete_message(chat_id=query.from_user.id, message_id=dp.data['kind_ask'])
+    except Exception as e:
+        print(e)
     await bot.edit_message_text(
+        text='Thank you for your information. Please chose the category of clothings items below:',
         chat_id=query.from_user.id,
-        text='Please chose your preferred size of clothings:',
         message_id=query.message.message_id,
-        reply_markup=kbd.size_list
+        reply_markup=kbd.catalog
     )
 
 
 @dp.callback_query_handler(text='Female')  # Function is ready
 async def female(query: CallbackQuery):
     global gender
-    gender[f'{query.from_user.id}'] = 'female'
+    gender[f'{query.from_user.id}'] = 'Female'
+    await bot.delete_message(chat_id=query.from_user.id, message_id=dp.data['greeting'])
+    # await bot.edit_message_text(
+    #     chat_id=query.from_user.id,
+    #     text='Please chose your preferred size of clothings:',
+    #     message_id=query.message.message_id,
+    #     reply_markup=kbd.size_list
+    # )
+    try:
+        await bot.delete_message(chat_id=query.from_user.id, message_id=dp.data['kind_ask'])
+    except Exception as e:
+        print(e)
     await bot.edit_message_text(
+        text='Thank you for your information. Please chose the category of clothings items below:',
         chat_id=query.from_user.id,
-        text='Please chose your preferred size of clothings:',
         message_id=query.message.message_id,
-        reply_markup=kbd.size_list
+        reply_markup=kbd.catalog
     )
 
 
@@ -286,7 +325,7 @@ async def size_interval(query: CallbackQuery):
     global pref_size
     pref_size[query.from_user.id] = button_text
     await bot.edit_message_text(
-        text=f'You have selected {button_text} size as preferred. Now, please chose the interval for your metrics below',
+        text=f'You have selected {button_text} size as preferred. Now, please chose the interval for your waist metrics below',
         chat_id=query.from_user.id,
         message_id=query.message.message_id,
         reply_markup=kbd.waist_list
@@ -311,6 +350,10 @@ async def send_categories(query: CallbackQuery):
     button_text = query.data.split()[0]
     global size_intervals_hips
     size_intervals_hips[query.from_user.id] = button_text
+    try:
+        await bot.delete_message(chat_id=query.from_user.id, message_id=dp.data['kind_ask'])
+    except Exception as e:
+        print(e)
     await bot.edit_message_text(
         text='Thank you for your information. Please chose the category of clothings items below:',
         chat_id=query.from_user.id,
@@ -322,31 +365,36 @@ async def send_categories(query: CallbackQuery):
 @dp.callback_query_handler(lambda query: query.data.startswith('cat_'))
 async def select_category(query: CallbackQuery):
     global button_text_cat
-    button_text_cat[f'{query.from_user.id}'] = query.data.split('_')[1]
-    button_text = button_text_cat[f'{query.from_user.id}']
+    user_id = str(query.from_user.id)
+    button_text_cat[user_id] = query.data.split('_')[1]
+    button_text = button_text_cat[user_id]
     print(button_text)
-    file_list = list_files_in_directory(picture_folder + f'/{button_text}')
+    file_list = list_files_in_directory(picture_folder + f'/{gender[user_id]}' + f'/{button_text}' + '_' + f'{gender[user_id].lower()}')
     file_list.sort(key=numerical_sort_key)  # Sort the file list numerically
     global file_dict
-    file_dict[f'{query.from_user.id}'] = {index + 1: file_name for index, file_name in enumerate(file_list)}
+    file_dict[user_id] = {index + 1: file_name for index, file_name in enumerate(file_list)}
     print(file_dict)
     keyboard = InlineKeyboardMarkup(row_width=2)
     buttons = []
     media = []
-    for item, value in file_dict[f'{query.from_user.id}'].items():
+    for item, value in file_dict[user_id].items():
         file_name = value
-        file_path = os.path.join(picture_folder + f'/{button_text}', file_name)
+        file_path = os.path.join(picture_folder + f'/{gender[user_id]}' + f'/{button_text}' + '_' + f'{gender[user_id].lower()}', file_name)
         media.append(types.InputMediaPhoto(media=open(file_path, 'rb')))
         buttons.append(
             InlineKeyboardButton(f'{item}', callback_data=f'{value}')
         )
+    buttons.append(kbd.back_to_cat)
     keyboard.add(*buttons)
-    await bot.send_media_group(query.from_user.id, media=media)
+    await bot.send_message(chat_id=int(user_id), text='Loading catalog...')
+    await bot.delete_message(chat_id=int(user_id), message_id=query.message.message_id)
+    media_group = await bot.send_media_group(int(user_id), media=media)
     await bot.send_message(
         text='Choose your what you want to try on today! (Pictures are numbered from left to right)',
         chat_id=query.from_user.id,
         reply_markup=keyboard
     )
+    dp.data['media_group_ids'] = [msg.message_id for msg in media_group]
 
 
 @dp.callback_query_handler(text='chose_another')  # Function is ready
@@ -358,7 +406,7 @@ async def chose_another_outfit(query: CallbackQuery):
         reply_markup=kbd.catalog
     )
     global if_same
-    if_same[query.from_user.id] = True
+    if_same[f'{query.from_user.id}'] = True
 
 
 @dp.message_handler(commands=['catalog'])  # Function is ready
@@ -366,6 +414,19 @@ async def send_photos(message: Message):
     await bot.send_message(
         text='Choose your what you want to try on today! (Pictures are numbered from left to right)',
         chat_id=message.from_user.id,
+        reply_markup=kbd.catalog
+    )
+
+
+@dp.callback_query_handler(text='back_to_cat')
+async def back_to_category(query: CallbackQuery):
+    for message_id in dp.data.get('media_group_ids', []):
+        await bot.delete_message(chat_id=query.from_user.id, message_id=message_id)
+
+    await bot.edit_message_text(
+        text='Please chose the category of clothings items below:',
+        chat_id=query.from_user.id,
+        message_id=query.message.message_id,
         reply_markup=kbd.catalog
     )
 
@@ -406,10 +467,12 @@ async def finish(message: Message):
 async def handle_item_selection(query: CallbackQuery):
     global closing_item
 
+    user_id = str(query.from_user.id)
+
     button_text = query.data.replace('index', '')
-    category = button_text_cat[f'{query.from_user.id}']
-    closing_item[f'{query.from_user.id}'] = f'{button_text}'
-    cl_item = closing_item[f'{query.from_user.id}']
+    category = button_text_cat[user_id]
+    closing_item[user_id] = f'{button_text}'
+    cl_item = closing_item[user_id]
 
     await query.answer()
 
@@ -421,7 +484,7 @@ async def handle_item_selection(query: CallbackQuery):
     print(cl_item)
 
     global if_same
-    if not if_same[f'{query.from_user.id}']:
+    if not if_same[user_id] and res_dict[user_id] == {'holder': True}:
         await query.message.reply(
             '''
             Please send a full-body picture of you preferably on a plain background. Here are some good examples for you:
@@ -431,6 +494,34 @@ async def handle_item_selection(query: CallbackQuery):
             chat_id=query.from_user.id,
             media=media
         )
+    elif not if_same[user_id] and res_dict[user_id] == {}:
+        if cl_item in res_dict[user_id]:
+            with open(res_dict[user_id][cl_item], 'rb') as file_r:
+                await bot.send_photo(query.from_user.id, file_r)
+
+            await query.message.reply(
+                text='What would you like to do next?',
+                reply_markup=kbd.change_btn
+            )
+        else:
+            await query.message.reply(
+                text='''
+                Hang on. The AI is working on generating your new outfit. This can take up to 1 minute. Thank you for your patience😊
+                '''
+            )
+
+            background_path = os.path.abspath(f'../Bot/received_image_{user_id}.png')
+            garm_img_path = os.path.abspath(f'../Bot/Pictures/{gender[user_id]}/{category}_{gender[user_id].lower()}/{cl_item}')
+
+            predict_with_processing(background_path, garm_img_path, cl_item, query, if_same[user_id])
+
+            with open(res_dict[f'{query.from_user.id}'][cl_item], 'rb') as file_r:
+                await bot.send_photo(query.from_user.id, file_r)
+
+            await query.message.reply(
+                text='What would you like to do next?',
+                reply_markup=kbd.change_btn
+            )
     else:
         if cl_item in res_dict[f'{query.from_user.id}']:
             with open(res_dict[f'{query.from_user.id}'][cl_item], 'rb') as file_r:
@@ -443,14 +534,14 @@ async def handle_item_selection(query: CallbackQuery):
         else:
             await query.message.reply(
                 text='''
-                Hang on. The AI is working on generating your new outfit. This can take up to 40 seconds. Thank you for your patience😊
+                Hang on. The AI is working on generating your new outfit. This can take up to 1 minute. Thank you for your patience😊
                 '''
             )
 
             background_path = os.path.abspath(f'../Bot/received_image_{query.from_user.id}.png')
-            garm_img_path = os.path.abspath(f'../Bot/Pictures/{category}/{cl_item}')
+            garm_img_path = os.path.abspath(f'../Bot/Pictures/{gender[user_id]}/{category}_{gender[user_id].lower()}/{cl_item}')
 
-            asyncio.create_task(predict_with_processing(background_path, garm_img_path, cl_item, query, if_same[f'{query.from_user.id}']))
+            predict_with_processing(background_path, garm_img_path, cl_item, query, if_same[f'{query.from_user.id}'])
 
             with open(res_dict[f'{query.from_user.id}'][cl_item], 'rb') as file_r:
                 await bot.send_photo(query.from_user.id, file_r)
@@ -463,16 +554,10 @@ async def handle_item_selection(query: CallbackQuery):
 
 @dp.message_handler(content_types=ContentType.PHOTO)
 async def handle_photo(message: types.Message):
+    user_id = str(message.from_user.id)
     global res_dict
-    cl_item = closing_item[f'{message.from_user.id}']
-    category = button_text_cat[f'{message.from_user.id}']
-    await bot.send_message(
-        chat_id=message.from_user.id,
-        text='''
-        Hang on. The AI is working on generating your new outfit. This can take up to 40 seconds. Thank you for your patience😊
-        '''
-    )
-
+    cl_item = closing_item[user_id]
+    category = button_text_cat[user_id]
     if len(message.photo) > 0:
         photo = message.photo[-1]
         file_info = await bot.get_file(photo.file_id)
@@ -485,41 +570,60 @@ async def handle_photo(message: types.Message):
             async with session.get(file_url) as response:
                 if response.status == 200:
                     content = await response.read()
-                    file_name = f"received_image_{message.from_user.id}.png"
+                    file_name = f"received_image_{user_id}.png"
                     with open(file_name, 'wb') as file_rec:
                         file_rec.write(content)
 
-        background_path = os.path.abspath(f"received_image_{message.from_user.id}.png")
-        if cl_item in res_dict[f'{message.from_user.id}']:
-            with open(res_dict[f'{message.from_user.id}'][cl_item], 'rb') as file_r:
-                await bot.send_photo(message.chat.id, file_r)
-
+        if if_same[f'{message.from_user.id}']:
             await bot.send_message(
+                text='Choose your what you want to try on today! (Pictures are numbered from left to right)',
                 chat_id=message.from_user.id,
-                text='What would you like to do next?',
-                reply_markup=kbd.change_btn
+                reply_markup=kbd.catalog
+            )
+        elif not if_same[user_id] and res_dict[user_id] == {}:
+            await bot.send_message(
+                text='Choose your what you want to try on today! (Pictures are numbered from left to right)',
+                chat_id=message.from_user.id,
+                reply_markup=kbd.catalog
             )
         else:
-            garm_img_path = os.path.abspath(f'Pictures/{category}/{cl_item}')
-            predict_with_processing(background_path, garm_img_path, cl_item, message, if_same[f'{message.from_user.id}'])
-            try:
-                file_result = res_dict[f'{message.from_user.id}'][cl_item]
-            except Exception as e:
-                error_message = f"Gradio AppError: {e}"
-                print(error_message)
-                file_result = f"received_image_{message.from_user.id}.png"
-                await bot.send_message(chat_id=ADMIN_ID, text=error_message)
-                await bot.send_message(
-                    chat_id=message.from_user.id,
-                    text='An error occurred during image processing. Please try again.')
-
-            with open(file_result, 'rb') as file_r:
-                await bot.send_photo(message.chat.id, file_r)
-            # asyncio.create_task(image_processing(background_path, message))
-            # print('Catalog loaded')
-
             await bot.send_message(
                 chat_id=message.from_user.id,
-                text='What would you like to do next?',
-                reply_markup=kbd.change_btn
+                text='''
+                    Hang on. The AI is working on generating your new outfit. This can take up to 1 minute. Thank you for your patience😊
+                    '''
             )
+            background_path = os.path.abspath(f"received_image_{user_id}.png")
+            if cl_item in res_dict[user_id]:
+                with open(res_dict[user_id][cl_item], 'rb') as file_r:
+                    await bot.send_photo(message.chat.id, file_r)
+
+                await bot.send_message(
+                    chat_id=message.from_user.id,
+                    text='What would you like to do next?',
+                    reply_markup=kbd.change_btn
+                )
+            else:
+                garm_img_path = os.path.abspath(f'../Bot/Pictures/{gender[user_id]}/{category}_{gender[user_id].lower()}/{cl_item}')
+                predict_with_processing(background_path, garm_img_path, cl_item, message, if_same[user_id])
+                try:
+                    file_result = res_dict[user_id][cl_item]
+                except Exception as e:
+                    error_message = f"Gradio AppError: {e}"
+                    print(error_message)
+                    file_result = f"received_image_{user_id}.png"
+                    await bot.send_message(chat_id=ADMIN_ID, text=error_message)
+                    await bot.send_message(
+                        chat_id=message.from_user.id,
+                        text='An error occurred during image processing. Please try again.')
+
+                with open(file_result, 'rb') as file_r:
+                    await bot.send_photo(message.chat.id, file_r)
+                # asyncio.create_task(image_processing(background_path, message))
+                # print('Catalog loaded')
+
+                await bot.send_message(
+                    chat_id=message.from_user.id,
+                    text='What would you like to do next?',
+                    reply_markup=kbd.change_btn
+                )
